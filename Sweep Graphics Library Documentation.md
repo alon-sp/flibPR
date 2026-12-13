@@ -27,7 +27,7 @@ A renderer takes a canvas and an array of shapes. Each shape holds regions and s
 
 ## Conventions and canvas
 
-All geometry lives in one cartesian plane called the common space, and a canvas is a destination laid over that plane.
+All geometry lives in one cartesian plane called the common space. The plane is laid over a canvas, which is a destination for stamp operations.
 
 These conventions apply throughout the document. Where a convention was not stated by the library's author, it is marked as an assumption.
 
@@ -168,7 +168,7 @@ A stamp applies one operation to one or more regions, and it can carry a mask th
 | regions | Yes | One or more regions that the operation is applied to |
 | mask | No | A set of regions and an invert flag that cut the stamp regions |
 
-A mask has a list of regions and an invert flag, which is false when not given. Mask regions are defined exactly like stamp regions, and they can refer to regions defined in other shapes. A mask has no color and no operation. It only decides which points of the stamp regions the operation reaches.
+A mask has a list of regions and an invert flag, which is false when not given. Mask regions are defined exactly like stamp regions. A region that is written elsewhere can be reused by copying it or through a callable object. A mask has no color and no operation. It only decides which points of the stamp regions the operation reaches.
 
 All regions sit in the common space, so what matters is where they overlap. Let S be the area covered together by the stamp regions and M the area covered together by the mask regions. A part that is covered by several mask regions counts once. The area that the operation reaches is given below.
 
@@ -234,18 +234,17 @@ const input = {
 
 Invalid input makes the library throw an error with a clear message. This covers a region with no profile and an open path, a zero-length curve, an empty region list, and a cycle in deferred values.
 
-## Deferred values and references
+## Deferred values
 
 The main goal of defining a property in terms of other properties is to maintain a relationship between two or more variables. Deferring the evaluation of a value is the means to that goal and is not the goal itself.
 
 - Any property can hold a plain value or a callable object, such as a function, that takes no arguments and returns the value. The library calls it when the value is actually needed. Nothing is evaluated while the root object, the shape property, is being constructed.
-- A property, or a property inside a property, can refer to any other property of any shape.
-- A deferred value sees the resolved value of any property it reads. In the example below, b.x is a number even when a.x was itself written as a function. (Assumption)
+- When a callable object is called, it must return the expected value for that property. The value is then interpreted exactly as it would have been if it had been given when the object was built.
+- A callable object is a way to ask for a value whenever it is needed, instead of hard coding or caching the value of the property.
 - Values are not cached, so a deferred value follows its sources whenever they change.
-- A reference to a placed object such as a region gives the value after the region transform and the shape transform have been applied, so it is already in the common space where that applies. (Assumption)
-- References and deferred values work purely in cartesian space and need no canvas, no pixels and no drawing.
-- A set of references that depend on each other in a cycle is an error.
-- References define values only. Draw order still comes from definition order.
+- Deferred values work purely in cartesian space and need no canvas, no pixels and no drawing.
+- Callable objects that depend on each other in a cycle are an error.
+- Callable objects define values only. Draw order still comes from definition order.
 
 ```js
 const a = { x: 3, y: 4 };
@@ -259,7 +258,7 @@ This section describes one way to transfer stamps to a canvas. It was chosen bec
 
 The renderer takes shapes in array order and stamps in the order they are listed. For each stamp it does the following. Let h be the smaller of the pixel width W/pw and the pixel height H/ph in cartesian units.
 
-1. **Place.** Place every region of the stamp and every region of its mask in the common space. Apply the region transform and then the transform of the shape that contains the region. A mask region that belongs to another shape uses the transform of its own shape. After this step the plane holds only the regions of this stamp.
+1. **Place.** Place every region of the stamp and every region of its mask in the common space. Apply the region transform and then the transform of the shape that contains the stamp. Every region of the stamp and of its mask is a region of that shape, because a region written elsewhere has been copied or returned by a callable object. After this step the plane holds only the regions of this stamp.
 2. **Align.** Lay the plane over the canvas with its origin at the center of the canvas, so that pixel centers are as described in the conventions.
 3. **Sample.** Convert each polycurve to a polyline with steps no longer than h divided by 2. For a sweep region, also create sample pairs (f, p), spaced closely enough that neighboring samples are no more than h divided by 2 apart in the common space. Each sample has a point S(f, p) in the common space.
 4. **Decide which pixels are inside each region.** A pixel is inside a region when at least half of its area is inside the region, which includes a pixel that is completely inside. For a sweep region the area is estimated from the outline of the swept area, built from the samples. For a path-only region it is found from the polygon of the path.
@@ -324,7 +323,7 @@ Each row is a point that could not be settled from the description alone. The ri
 | 5 | Pixel grid layout | The default canvas layout, with the origin at the top left corner, x increasing to the right and y increasing downward. The cartesian space is centered on the canvas with y increasing upward |
 | 6 | Color | Four numbers from 0 to 1, and the default pixel is 1, 1, 1, 0 |
 | 7 | Transforms | A 3 by 3 matrix written as an array of nine numbers in column-major order, like the transform of HTML. Helpers are provided to build and combine matrices |
-| 8 | Mask regions from another shape | Each region is placed with the transform of the shape that contains it |
+| 8 | Regions reused from another shape | A reused region is a copy or a returned value, so it belongs to the shape that holds the stamp and is placed with the transform of that shape |
 | 9 | Region reuse | By copying the region when the object is built, or through a deferred value |
 | 10 | Deferred values | A callable object that is called when the value is needed. Nothing is cached |
 | 11 | Region ids | The id string on the region, or its index in the stamp's region list. Id strings need not be unique, but unique ids are recommended |

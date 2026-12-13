@@ -19,10 +19,10 @@ You choose an area of the plane by moving a profile curve along a path curve. Ev
 
 ## Core ideas
 
-- **Everything lives in cartesian space.** Shapes, regions and operations never use pixel coordinates. A canvas is only a destination laid over the plane.
+- **Everything lives in cartesian space.** Shapes, regions and operations never use pixel coordinates. The plane is laid over a canvas, which is only a destination.
 - **A shape is a description.** It can be built and evaluated without any canvas. Only applying stamps to a canvas needs one.
 - **Order of definition is order of drawing.** Shapes are drawn in array order, and the stamps of a shape in the order they are listed.
-- **Properties can depend on other properties.** A value can be given as a function that is called when the value is needed, so relationships between variables are kept.
+- **A property is a value or a callable object.** A callable object is called when the value is needed, so relationships between variables are kept.
 
 ## Quick example
 
@@ -134,7 +134,7 @@ The operation works in cartesian space and never receives pixel coordinates. It 
 
 A stamp applies one operation to one or more regions, and it can carry a mask.
 
-A mask is a list of regions plus an `invert` flag, which is false when not given. Mask regions are defined like stamp regions, and they can come from other shapes. A mask has no color and no operation. It only decides which parts of the stamp regions the operation reaches. Let S be the area of the stamp regions and M the area of the mask regions.
+A mask is a list of regions plus an `invert` flag, which is false when not given. Mask regions are defined like stamp regions. A region written elsewhere can be reused by copying it or through a callable object. A mask has no color and no operation. It only decides which parts of the stamp regions the operation reaches. Let S be the area of the stamp regions and M the area of the mask regions.
 
 | Mask | Area the operation reaches |
 | --- | --- |
@@ -178,7 +178,7 @@ A point of a region reaches the plane through the product of the shape matrix an
 
 ## Deferred values
 
-Any property can hold a plain value or a callable object that takes no arguments and returns the value. The library calls it when the value is needed, and nothing is evaluated while the input object is being built. Nothing is cached, so a deferred value follows its sources whenever they change.
+Any property value is either an actual value or a callable object that takes no arguments and returns the value. The library calls the object when the value is needed, and nothing is evaluated while the input object is being built. The returned value is interpreted exactly as it would have been if it had been given when the object was built. A callable object is a way to ask for a value whenever it is needed, instead of hard coding or caching it, so a deferred value follows its sources whenever they change.
 
 The main goal is to keep relationships between variables. For example, with two position properties `a` and `b`, the second can follow the first.
 
@@ -188,7 +188,7 @@ const b = [() => 2 * a.x, () => a.y];
 // Resolving b gives [6, 4], and it gives new numbers if a changes.
 ```
 
-A reference to a placed object such as a region gives its value after the transforms have been applied. A cycle of dependencies is an error. Deferred values affect values only, and the order of drawing still comes from the order of definition.
+Callable objects that depend on each other in a cycle are an error. Deferred values affect values only, and the order of drawing still comes from the order of definition.
 
 A region can be reused by copying it when the input is built, or through a deferred value that returns it.
 
@@ -196,7 +196,7 @@ A region can be reused by copying it when the input is built, or through a defer
 
 The library describes one way to transfer a stamp to a canvas. Any other approach is acceptable as long as the meaning stays the same. For each stamp the renderer does the following.
 
-1. Place the regions of the stamp and of its mask in the plane, applying the region matrix and then the matrix of the shape that contains the region.
+1. Place the regions of the stamp and of its mask in the plane, applying the region matrix and then the matrix of the shape that contains the stamp.
 2. Lay the plane over the canvas with its origin at the center of the canvas.
 3. Convert each polycurve to a polyline, with steps of at most half a pixel.
 4. Decide which pixels are inside each region. A pixel is inside when at least half of its area is inside the region.

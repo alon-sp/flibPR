@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sweep graphics playground</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; background: #f4f4f6; color: #222; }
+    header { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    select, button { font: inherit; padding: 4px 8px; }
+    #stage { display: inline-block; line-height: 0; border: 1px solid #bbb;
+      background: repeating-conic-gradient(#fff 0% 25%, #ddd 0% 50%) 50% / 16px 16px; }
+    canvas { max-width: 100%; height: auto; image-rendering: auto; }
+    #status { font-size: 14px; color: #555; }
+    #error { white-space: pre-wrap; color: #a00; background: #fee; border: 1px solid #e99; padding: 8px; margin-top: 12px; display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <label>Source
+      <select id="source"></select>
+    </label>
+    <button id="redraw">Redraw</button>
+    <span id="status"></span>
+  </header>
+  <div id="stage"><canvas id="view"></canvas></div>
+  <pre id="error"></pre>
+
+  <script type="module">
+    import { renderToCanvas } from './src/index.js';
+    import { scenes } from './examples/scenes.js';
+
+    const select = document.getElementById('source');
+    const canvas = document.getElementById('view');
+    const status = document.getElementById('status');
+    const errorBox = document.getElementById('error');
+
+    select.add(new Option('scene.js (your file)', 'file'));
+    for (const name of Object.keys(scenes)) select.add(new Option('example: ' + name, name));
+    select.value = sessionStorageSafe('source') || 'file';
+
+    function sessionStorageSafe(key, value) {
+      try {
+        if (value === undefined) return sessionStorage.getItem(key);
+        sessionStorage.setItem(key, value);
+      } catch { return null; }
+    }
+
+    async function draw() {
+      errorBox.style.display = 'none';
+      try {
+        let input, options;
+        if (select.value === 'file') {
+          // The query string defeats the module cache so edits show up on reload.
+          const mod = await import('./scene.js?t=' + Date.now());
+          input = typeof mod.scene === 'function' ? mod.scene() : mod.scene;
+          options = mod.options;
+        } else {
+          input = scenes[select.value]();
+        }
+        const { timeMs } = renderToCanvas(input, canvas, options);
+        status.textContent = `${canvas.width} x ${canvas.height} px, rendered in ${timeMs.toFixed(0)} ms`;
+      } catch (error) {
+        status.textContent = '';
+        errorBox.textContent = (error && error.stack) || String(error);
+        errorBox.style.display = 'block';
+      }
+    }
+
+    select.addEventListener('change', () => { sessionStorageSafe('source', select.value); draw(); });
+    document.getElementById('redraw').addEventListener('click', draw);
+    draw();
+  </script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "sweep-graphics",
+  "version": "0.1.0",
+  "description": "2D graphics library that draws regions swept from a profile along a path, with per-pixel operations in cartesian space.",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test test/library.test.js"
+  },
+  "license": "MIT"
+}
